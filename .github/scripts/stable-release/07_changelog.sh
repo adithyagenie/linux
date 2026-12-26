@@ -13,8 +13,12 @@ PREV="${PREVIOUS_RELEASE_TAG:?}"
 UPSTREAM_VERSION="${UPSTREAM_VERSION:?}"
 UPSTREAM_COMMIT="${UPSTREAM_COMMIT:?}"
 FORK_REPO="${FORK_REPO:?}"
-# Match the topic branches included in CachyOS 6.18/base since 6.18.52-1.
-BRANCHES=(asus bbr3 cachy crypto fixes hdmi t2)
+series=${UPSTREAM_VERSION%.*}
+case "$series" in
+  6.18) BRANCHES=(asus bbr3 cachy crypto fixes hdmi t2) ;;
+  7.3) BRANCHES=(amd-iommu bbr3 cachy fixes hdmi sched snd-codecs t2 vesa-dsc-bpp zram) ;;
+  *) echo "Unsupported kernel series $series" >&2; exit 1 ;;
+esac
 
 notes="/tmp/changelog-$REL.md"
 {
@@ -30,16 +34,16 @@ notes="/tmp/changelog-$REL.md"
   echo
   echo "### Applied branches"
   for b in "${BRANCHES[@]}"; do
-    echo; echo "#### 6.18/$b"
+    echo; echo "#### $series/$b"
     # compare API: commits[] is newest-first (like `git log`); reverse to match
     # the old `git log --reverse fork..tip` (oldest-first).
-    gh api "repos/$FORK_REPO/compare/$UPSTREAM_COMMIT...6.18/$b" \
+    gh api "repos/$FORK_REPO/compare/$UPSTREAM_COMMIT...$series/$b" \
       | jq -r '.commits[] | "- `\(.sha[0:12])` \(.commit.message | split("\n")[0])"' \
       | tac
   done
 } > "$notes"
 
 LINES=$(wc -l < "$notes")
-COUNT=$(grep -c '^#### 6.18/' "$notes" || echo 0)
+COUNT=${#BRANCHES[@]}
 log "notes: $LINES lines, $COUNT branches → $notes"
 echo "notes_file=$notes" >> "$GITHUB_OUTPUT"
